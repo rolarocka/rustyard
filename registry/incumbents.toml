@@ -985,3 +985,10 @@ name = "Taiga"
 os = ["windows"]
 commands = ["taiga"]
 apps = ["Taiga"]
+
+[[incumbent]]
+id = "idm"
+name = "Internet Download Manager"
+aliases = ["IDM", "download manager", "Free Download Manager", "FDM"]
+commands = ["idman"]
+apps = ["Internet Download Manager"]
