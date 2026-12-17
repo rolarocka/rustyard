@@ -157,6 +157,32 @@ name = "ranger"
 commands = ["ranger"]
 
 [[incumbent]]
+id = "midnight-commander"
+name = "Midnight Commander"
+aliases = ["mc", "GNU Midnight Commander"]
+commands = ["mc"]
+
+[[incumbent]]
+id = "vifm"
+name = "Vifm"
+commands = ["vifm"]
+
+[[incumbent]]
+id = "yazi"
+name = "Yazi"
+commands = ["yazi"]
+
+[[incumbent]]
+id = "lf"
+name = "lf"
+commands = ["lf"]
+
+[[incumbent]]
+id = "nnn"
+name = "nnn"
+commands = ["nnn"]
+
+[[incumbent]]
 id = "latex"
 name = "LaTeX"
 aliases = ["tex", "pdflatex", "xelatex"]
@@ -985,6 +1011,12 @@ name = "Taiga"
 os = ["windows"]
 commands = ["taiga"]
 apps = ["Taiga"]
+
+[[incumbent]]
+id = "twinkle-tray"
+name = "Twinkle Tray"
+os = ["windows"]
+apps = ["Twinkle Tray"]
 
 [[incumbent]]
 id = "idm"

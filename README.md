@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="docs/assets/logo.png" width="140" height="140" alt="The Rustyard gear and container">
+  <a href="https://rustyard.store"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/hero.png">
+    <img src="docs/assets/hero.gif" width="800" alt="Containers labelled VS Code, grep and TeamViewer flip to Zed, ripgrep and RustDesk, then come together as the Rustyard logo. There's a Rust alternative for that.">
+  </picture></a>
 </p>
 
 <h1 align="center">Rustyard</h1>
-
-<p align="center"><b>There's a Rust alternative for that.</b></p>
 
 <p align="center"><a href="https://rustyard.store"><b>rustyard.store</b></a>: browse the apps and download</p>
 
@@ -167,7 +168,7 @@ cargo test --workspace
 
 Linux needs `libxkbcommon-dev` and `libwayland-dev` to build the GUI.
 
-To build the macOS app bundle (universal, ad-hoc signed, zipped):
+To build the macOS app bundle (universal, zipped):
 
 ```
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -175,6 +176,8 @@ cargo build --release -p rustyard --target aarch64-apple-darwin
 cargo build --release -p rustyard --target x86_64-apple-darwin
 scripts/macos-app.sh v0.3.1 target/aarch64-apple-darwin/release/rustyard target/x86_64-apple-darwin/release/rustyard dist
 ```
+
+The bundle is ad-hoc signed unless `MACOS_SIGN_IDENTITY` names a Developer ID Application identity in your keychain. With it, the script also notarizes and staples the app when it has credentials: `NOTARY_PROFILE` (saved with `xcrun notarytool store-credentials`), or an App Store Connect API key in `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. The Release workflow takes these from the `MACOS_CERTIFICATE_P12` (base64), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` secrets, and ad-hoc signs when they are missing.
 
 Pushing a `v*` tag runs the Release workflow, which builds every platform, attaches `Rustyard-<tag>-macos-universal.zip` to the release, and updates the cask in [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap).
 
@@ -184,7 +187,7 @@ Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HT
 
 ## Performance
 
-Targets. CI checks the binary size and times CLI `search` on every platform; the GUI numbers are measured by hand (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
+Targets. CI checks the binary size and times CLI `search` on Linux (x86-64 and ARM); the GUI numbers are measured by hand (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
 
 | Metric | Target |
 |---|---|
@@ -200,10 +203,12 @@ Targets. CI checks the binary size and times CLI `search` on every platform; the
 - **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
 - **Setup programs finish outside Rustyard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.
 - **Rustyard itself is not signed** with a Windows certificate or notarized by Apple, so the system may warn you the first time you open a downloaded copy.
-- **Not tested automatically:** Macs with Apple silicon, the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](scripts/e2e.sh); `replace` in PowerShell has its own test.
+- **Not tested automatically:** Intel Macs, the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Macs with Apple silicon and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](scripts/e2e.sh); `replace` in PowerShell has its own test.
 - **Oxidize can miss programs**, such as Microsoft Store apps and ones its [list](registry/incumbents.toml) does not name.
 - **Some logos are missing.** Logos come from GitHub, and an app owned by a personal account shows a letter until its manifest names an `icon`.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The Rust logo in `crates/rustyard/assets/rust-logo.png` is © the Rust Foundation, from [rust-lang/rust-artwork](https://github.com/rust-lang/rust-artwork), under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is the project's artwork converted to a 128 px PNG; the app fills it with its orange accent and shows it as the "R" of "Rust" on Discover. Rustyard is an independent project, not affiliated with or endorsed by the Rust Foundation. See the [Rust trademark policy](https://rustfoundation.org/policy/rust-trademark-policy/).

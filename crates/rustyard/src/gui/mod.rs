@@ -14,10 +14,10 @@ mod smooth;
 mod style;
 
 use iced::widget::{
-    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, radio, rich_text, row, rule,
+    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, radio, rich_text, row,
     scrollable, span, stack, text, text_input,
 };
-use iced::{Alignment, Element, Font, Length, Task, Theme, mouse, theme::Mode};
+use iced::{Alignment, Element, Length, Task, Theme, mouse, theme::Mode};
 use rustyard_core::config::{Config, ThemeChoice};
 use rustyard_core::install::{self, Action, Host, Plan};
 use rustyard_core::manifest::{Kind, Relation};
@@ -33,11 +33,14 @@ use std::path::PathBuf;
 use style::Tone;
 
 const FILL: Length = Length::Fill;
+/// Width of the navigation sidebar.
+const SIDEBAR: f32 = 232.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run() -> Result<(), String> {
     iced::application(Rustyard::boot, Rustyard::update, Rustyard::view)
         .title(|_: &Rustyard| "Rustyard".to_string())
+        .default_font(style::UI)
         .theme(Rustyard::theme)
         .subscription(|_: &Rustyard| {
             iced::Subscription::batch([
@@ -273,6 +276,14 @@ fn open_url(url: &str) -> bool {
     }
 }
 
+/// "up to date" → "Up to date".
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
+}
+
 fn short_number(n: u64) -> String {
     if n >= 1000 {
         format!("{:.1}k", n as f64 / 1000.0)
@@ -293,11 +304,60 @@ fn faint<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
     })
 }
 
+/// A status word in its colour, without a pill around it.
 fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
-    container(text(label).size(11))
-        .padding([2, 7])
-        .style(style::badge(tone))
+    text(label)
+        .size(12)
+        .font(style::SEMIBOLD)
+        .style(move |t: &Theme| text::Style {
+            color: Some(style::tone(t, tone)),
+        })
         .into()
+}
+
+/// How closely an alternative matches what it replaces: a mark, the name,
+/// and what it means. `stacked` puts the meaning on its own line, for cards.
+fn relation<'a>(rel: Relation, stacked: bool) -> Element<'a, Message> {
+    let direct = rel == Relation::Direct;
+    let meaning = if direct {
+        "Same job, same way of working"
+    } else {
+        "Overlaps, but works differently"
+    };
+    if stacked {
+        column![relation_tag(rel), faint(meaning).size(12)].spacing(3).into()
+    } else {
+        row![relation_tag(rel), faint(meaning).size(12)]
+            .spacing(7)
+            .align_y(Alignment::Center)
+            .into()
+    }
+}
+
+/// The relation's mark and name alone, for lists where the meaning is
+/// explained once above.
+fn relation_tag<'a>(rel: Relation) -> Element<'a, Message> {
+    let direct = rel == Relation::Direct;
+    let name = if direct {
+        "Direct replacement"
+    } else {
+        "Partial alternative"
+    };
+    row![
+        container(Space::new())
+            .width(8)
+            .height(8)
+            .style(style::relation_dot(direct)),
+        text(name)
+            .size(12)
+            .font(style::SEMIBOLD)
+            .style(move |t: &Theme| text::Style {
+                color: Some(style::relation(t, direct)),
+            }),
+    ]
+    .spacing(7)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
@@ -315,19 +375,40 @@ fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// Small uppercase label above a group, as in "POPULAR SWAPS".
+/// The title of a group on a page, as in "Popular swaps".
 fn label<'a>(s: &str) -> text::Text<'a> {
-    faint(s.to_uppercase()).size(12).font(style::SEMIBOLD)
+    text(s.to_string()).size(15).font(style::SEMIBOLD)
+}
+
+fn decode(png: &[u8]) -> img::Handle {
+    let rgba = image::load_from_memory(png).map(|i| i.to_rgba8()).unwrap_or_default();
+    let (w, h) = rgba.dimensions();
+    img::Handle::from_rgba(w, h, rgba.into_raw())
 }
 
 /// The Rustyard mark (pixel gear over a container), decoded once.
-static LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| {
-    let rgba = image::load_from_memory(include_bytes!("../../assets/logo-256.png"))
+static LOGO: std::sync::LazyLock<img::Handle> =
+    std::sync::LazyLock::new(|| decode(include_bytes!("../../assets/logo-256.png")));
+
+/// The Rust logo from rust-lang/rust-artwork (CC-BY 4.0), filled with the
+/// accent colour: its shape and alpha are kept, every pixel takes the tint.
+fn rust_logo(tint: iced::Color) -> img::Handle {
+    let mut rgba = image::load_from_memory(include_bytes!("../../assets/rust-logo.png"))
         .map(|i| i.to_rgba8())
         .unwrap_or_default();
+    let [r, g, b, _] = tint.into_rgba8();
+    for px in rgba.pixels_mut() {
+        px.0 = [r, g, b, px.0[3]];
+    }
     let (w, h) = rgba.dimensions();
     img::Handle::from_rgba(w, h, rgba.into_raw())
-});
+}
+
+/// In the logo orange in both themes: it is a mark, not text, and the
+/// darker text shade turns it brown on white. The asset is rendered at
+/// 128 px from the official SVG, close to its 2x size on screen, so it stays
+/// sharp instead of being shrunk from a large image.
+static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(iced::color!(0xfd5501)));
 
 fn logo<'a>(size: f32) -> Element<'a, Message> {
     img::Image::new(LOGO.clone()).width(size).height(size).into()
@@ -340,9 +421,49 @@ const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CO
 /// registry still lists an alternative for it.
 const FEATURED: [&str; 4] = ["vscode", "grep", "tmux", "bash"];
 
+/// The Discover headline: 36 pt bold. The R inside the Rust logo runs
+/// from 25.5% to 71.7% of the logo's height, so a logo of 18.6 / 0.462 px
+/// makes it as tall as the lowercase "ust" beside it (Helvetica Neue's
+/// x-height is 18.6 px at 36 pt), which keeps the gear about as tall as the
+/// words. The website does the same.
+const HEADLINE_SIZE: f32 = 36.0;
+const HEADLINE_LOGO: f32 = 40.3;
+/// How far the logo moves down so the R's foot (71.7% down it, 28.9 px)
+/// meets the words' baseline, 36.9 px below the top of their line.
+const HEADLINE_LOGO_TOP: f32 = 8.0;
+
+fn headline_word<'a>(s: &'a str, color: Option<iced::Color>) -> Element<'a, Message> {
+    let mut t = text(s).size(HEADLINE_SIZE).font(style::BOLD);
+    if let Some(c) = color {
+        t = t.color(c);
+    }
+    t.into()
+}
+
+/// A filled block around a group of facts or settings.
+fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    container(content)
+        .padding([16, 18])
+        .width(FILL)
+        .style(style::card)
+        .into()
+}
+
+/// Rows in one filled block, split by hairlines, as in a settings list.
+fn group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
+    let mut col = column![];
+    for (i, r) in rows.into_iter().enumerate() {
+        if i > 0 {
+            col = col.push(container(Space::new()).width(FILL).height(1).style(style::divider));
+        }
+        col = col.push(container(r).padding([12, 0]).width(FILL));
+    }
+    container(col).padding([4, 18]).width(FILL).style(style::card).into()
+}
+
 fn heading<'a>(title: &'a str, subtitle: &'a str) -> Element<'a, Message> {
-    column![text(title).size(30).font(style::BOLD), muted(subtitle).size(14)]
-        .spacing(4)
+    column![text(title).size(28).font(style::BOLD), muted(subtitle).size(14)]
+        .spacing(6)
         .into()
 }
 
@@ -514,6 +635,18 @@ impl Rustyard {
         let body = row![self.sidebar(), divider, column![chrome::strip(true), main]];
 
         let mut layers = stack![body].width(FILL).height(FILL);
+        if let Some(bar) = self.oxidize_bar() {
+            // Centred over the content column, clear of the sidebar.
+            layers = layers.push(row![
+                Space::new().width(SIDEBAR + 1.0),
+                container(opaque(bar))
+                    .width(FILL)
+                    .height(FILL)
+                    .align_x(Alignment::Center)
+                    .align_y(Alignment::End)
+                    .padding(20),
+            ]);
+        }
         if let Some((msg, error)) = &self.notice {
             let toast = container(
                 row![
@@ -527,7 +660,7 @@ impl Rustyard {
             )
             .padding([12, 16])
             .max_width(640)
-            .style(style::badge(if *error { Tone::Danger } else { Tone::Patina }));
+            .style(style::tint(if *error { Tone::Danger } else { Tone::Patina }));
             let toast = container(container(toast).style(style::panel))
                 .width(FILL)
                 .height(FILL)
